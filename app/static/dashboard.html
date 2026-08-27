@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CareCloud &mdash; Patients</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2e37;
+    --text: #e7e9ee;
+    --muted: #9aa1ad;
+    --accent: #5b8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 32px;
+  }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p.subtitle { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  button {
+    background: var(--accent);
+    border: none;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-x: auto;
+    background: var(--panel);
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 900px; }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  tr:last-child td { border-bottom: none; }
+  .status { margin: 12px 0; color: var(--muted); font-size: 13px; }
+  .error { color: #ff6b6b; }
+  .empty { padding: 32px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+  <h1>CareCloud Patients</h1>
+  <p class="subtitle">Registered patients, read live from the database.</p>
+
+  <div class="toolbar">
+    <input id="lastName" type="text" placeholder="Filter by last name" />
+    <input id="phoneNumber" type="text" placeholder="Filter by phone number" />
+    <button id="applyFilters">Filter</button>
+    <button class="secondary" id="clearFilters">Clear</button>
+    <button class="secondary" id="refresh">Refresh</button>
+  </div>
+
+  <div id="status" class="status">Loading&hellip;</div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>DOB</th>
+          <th>Sex</th>
+          <th>Phone</th>
+          <th>Email</th>
+          <th>City / State</th>
+          <th>Zip</th>
+          <th>Insurance</th>
+          <th>Language</th>
+          <th>Registered</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" style="display:none;">No patients found.</div>
+  </div>
+
+<script>
+  const rowsEl = document.getElementById("rows");
+  const statusEl = document.getElementById("status");
+  const emptyEl = document.getElementById("empty");
+  const lastNameInput = document.getElementById("lastName");
+  const phoneInput = document.getElementById("phoneNumber");
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function formatDate(value) {
+    if (!value) return "";
+    return String(value).slice(0, 10);
+  }
+
+  async function loadPatients() {
+    statusEl.textContent = "Loading…";
+    statusEl.classList.remove("error");
+    rowsEl.innerHTML = "";
+    emptyEl.style.display = "none";
+
+    const params = new URLSearchParams();
+    if (lastNameInput.value.trim()) params.set("last_name", lastNameInput.value.trim());
+    if (phoneInput.value.trim()) params.set("phone_number", phoneInput.value.trim());
+
+    try {
+      const res = await fetch("/patients" + (params.toString() ? "?" + params.toString() : ""));
+      const body = await res.json();
+      if (!res.ok || body.error) {
+        throw new Error((body.error && body.error.message) || "Request failed");
+      }
+      const patients = body.data || [];
+      if (patients.length === 0) {
+        emptyEl.style.display = "block";
+      } else {
+        rowsEl.innerHTML = patients.map((p) => `
+          <tr>
+            <td>${escapeHtml(p.first_name)} ${escapeHtml(p.last_name)}</td>
+            <td>${formatDate(p.date_of_birth)}</td>
+            <td>${escapeHtml(p.sex)}</td>
+            <td>${escapeHtml(p.phone_number)}</td>
+            <td>${escapeHtml(p.email)}</td>
+            <td>${escapeHtml(p.city)}, ${escapeHtml(p.state)}</td>
+            <td>${escapeHtml(p.zip_code)}</td>
+            <td>${escapeHtml(p.insurance_provider)}</td>
+            <td>${escapeHtml(p.preferred_language)}</td>
+            <td>${formatDate(p.created_at)}</td>
+          </tr>
+        `).join("");
+      }
+      statusEl.textContent = `${patients.length} patient${patients.length === 1 ? "" : "s"}`;
+    } catch (err) {
+      statusEl.textContent = "Failed to load patients: " + err.message;
+      statusEl.classList.add("error");
+    }
+  }
+
+  document.getElementById("applyFilters").addEventListener("click", loadPatients);
+  document.getElementById("refresh").addEventListener("click", loadPatients);
+  document.getElementById("clearFilters").addEventListener("click", () => {
+    lastNameInput.value = "";
+    phoneInput.value = "";
+    loadPatients();
+  });
+  [lastNameInput, phoneInput].forEach((el) =>
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") loadPatients(); })
+  );
+
+  loadPatients();
+</script>
+</body>
+</html>
