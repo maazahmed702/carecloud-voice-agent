@@ -11,7 +11,10 @@ TEST_DATABASE_URL = "sqlite:///:memory:"
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("REVIEWER_USERNAME", "reviewer")
+    monkeypatch.setenv("REVIEWER_PASSWORD", "test-password")
+    monkeypatch.setenv("VAPI_WEBHOOK_SECRET", "test-webhook-secret")
     engine = create_engine(
         TEST_DATABASE_URL,
         connect_args={"check_same_thread": False},
@@ -29,5 +32,6 @@ def client():
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
+        test_client.auth = ("reviewer", "test-password")
         yield test_client
     app.dependency_overrides.clear()

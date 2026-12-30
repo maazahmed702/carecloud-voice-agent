@@ -18,13 +18,6 @@ def get_patient(db: Session, patient_id: UUID) -> Patient | None:
     return db.execute(stmt).scalar_one_or_none()
 
 
-def get_patient_by_phone(db: Session, phone_number: str) -> Patient | None:
-    stmt = select(Patient).where(
-        Patient.phone_number == phone_number, Patient.deleted_at.is_(None)
-    )
-    return db.execute(stmt).scalar_one_or_none()
-
-
 def list_patients(
     db: Session,
     *,
@@ -45,16 +38,15 @@ def list_patients(
     return list(db.execute(stmt).scalars().all())
 
 
-def create_patient(db: Session, patient_in: PatientCreate) -> Patient:
+def create_patient(db: Session, patient_in: PatientCreate, *, commit: bool = True) -> Patient:
     patient = Patient(**patient_in.model_dump())
     db.add(patient)
-    db.commit()
-    db.refresh(patient)
-    logger.info(
-        "patient registered: patient_id=%s payload=%s",
-        patient.patient_id,
-        patient_in.model_dump(mode="json"),
-    )
+    if commit:
+        db.commit()
+        db.refresh(patient)
+    else:
+        db.flush()
+    logger.info("patient registration processed: patient_id=%s", patient.patient_id)
     return patient
 
 
@@ -63,11 +55,7 @@ def update_patient(db: Session, patient: Patient, patient_in: PatientUpdate) -> 
         setattr(patient, field, value)
     db.commit()
     db.refresh(patient)
-    logger.info(
-        "patient updated: patient_id=%s payload=%s",
-        patient.patient_id,
-        patient_in.model_dump(exclude_unset=True, mode="json"),
-    )
+    logger.info("patient updated: patient_id=%s", patient.patient_id)
     return patient
 
 

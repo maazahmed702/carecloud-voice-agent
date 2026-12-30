@@ -1,10 +1,3 @@
-# Provider-agnostic function/tool-calling schemas for the voice agent's LLM.
-# This shape (name/description/parameters JSON Schema) is understood directly by
-# Vapi, Retell, and raw OpenAI/Anthropic tool-use with no translation, so it doesn't
-# need to change once a telephony provider is picked. Field names and types mirror
-# app.schemas.patient exactly so a tool call's arguments can be passed straight
-# through to PatientCreate/PatientUpdate without remapping.
-
 _SEX_ENUM = ["Male", "Female", "Other", "Decline to Answer"]
 
 _PATIENT_PROPERTIES = {
@@ -50,7 +43,7 @@ _PATIENT_PROPERTIES = {
     },
     "insurance_member_id": {
         "type": "string",
-        "description": "Optional insurance member/subscriber ID.",
+        "description": "Optional alphanumeric insurance member/subscriber ID.",
     },
     "preferred_language": {
         "type": "string",
@@ -78,54 +71,36 @@ _REQUIRED_FOR_REGISTRATION = [
     "zip_code",
 ]
 
+PATIENT_PARAMETERS = {
+    "type": "object",
+    "properties": _PATIENT_PROPERTIES,
+    "required": _REQUIRED_FOR_REGISTRATION,
+    "additionalProperties": False,
+}
+
 TOOLS = [
     {
-        "name": "lookup_patient_by_phone",
-        "description": (
-            "Look up an existing patient by phone number, to recognize a returning "
-            "caller before creating a duplicate record. Call this as soon as you "
-            "have the caller's phone number."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "phone_number": {
-                    "type": "string",
-                    "description": "10-digit U.S. phone number to look up.",
-                }
-            },
-            "required": ["phone_number"],
-        },
+        "name": "prepare_registration",
+        "description": "Validate the complete patient draft before reading it back. Does not create a patient. Re-run after every correction.",
+        "parameters": PATIENT_PARAMETERS,
     },
     {
         "name": "register_patient",
-        "description": (
-            "Create a new patient registration record. Only call this after the "
-            "caller has confirmed all collected information is correct."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": _PATIENT_PROPERTIES,
-            "required": _REQUIRED_FOR_REGISTRATION,
-        },
-    },
-    {
-        "name": "update_patient",
-        "description": (
-            "Update an existing patient record. Use this instead of "
-            "register_patient when lookup_patient_by_phone found a returning "
-            "caller and they confirmed they want to update their info."
-        ),
+        "description": "Save only after the caller explicitly confirms the exact validated draft. Use the latest confirmation token and the exact normalized patient object from prepare_registration; omit optional null fields.",
         "parameters": {
             "type": "object",
             "properties": {
-                "patient_id": {
-                    "type": "string",
-                    "description": "UUID of the existing patient record to update.",
-                },
-                **_PATIENT_PROPERTIES,
+                "confirmation_token": {"type": "string"},
+                "confirmed": {"type": "boolean", "description": "True only after explicit caller confirmation following readback."},
+                "patient": PATIENT_PARAMETERS,
             },
-            "required": ["patient_id"],
+            "required": ["confirmation_token", "confirmed", "patient"],
+            "additionalProperties": False,
         },
+    },
+    {
+        "name": "reset_registration",
+        "description": "Invalidate any pending registration when the caller asks to start over or cancels.",
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
     },
 ]

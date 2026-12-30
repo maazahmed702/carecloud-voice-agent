@@ -1,14 +1,19 @@
+.env
+.env.*
+!.env.example
+
 venv/
+.venv/
 __pycache__/
 *.pyc
-
-.env
-
-.vscode/
-.idea/
-
 .pytest_cache/
 
 *.db
+*.sqlite3
+*.log
 
+cloudflared.exe
+cloudflared-windows-amd64.exe
 .claude/
+.vscode/
+.idea/

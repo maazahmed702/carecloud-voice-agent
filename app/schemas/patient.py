@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.patient import Sex
 
@@ -29,7 +29,9 @@ def _validate_dob(value: date) -> date:
 
 
 def _validate_phone(value: str) -> str:
-    digits = re.sub(r"\D", "", value)
+    if not re.fullmatch(r"[0-9+(). -]+", value):
+        raise ValueError("must contain only phone digits and formatting")
+    digits = re.sub(r"[^0-9]", "", value)
     if len(digits) == 11 and digits.startswith("1"):
         digits = digits[1:]
     if len(digits) != 10:
@@ -51,6 +53,7 @@ def _validate_zip(value: str) -> str:
 
 
 def _validate_city(value: str) -> str:
+    value = value.strip()
     if not (1 <= len(value) <= 100):
         raise ValueError("must be 1-100 characters")
     return value
@@ -63,16 +66,30 @@ class PatientBase(BaseModel):
     sex: Sex
     phone_number: str
     email: EmailStr | None = None
-    address_line_1: str
-    address_line_2: str | None = None
+    address_line_1: str = Field(min_length=1, max_length=255)
+    address_line_2: str | None = Field(default=None, min_length=1, max_length=255)
     city: str
     state: str
     zip_code: str
-    insurance_provider: str | None = None
-    insurance_member_id: str | None = None
-    preferred_language: str = "English"
-    emergency_contact_name: str | None = None
+    insurance_provider: str | None = Field(default=None, min_length=1, max_length=255)
+    insurance_member_id: str | None = Field(default=None, min_length=1, max_length=100)
+    preferred_language: str = Field(default="English", min_length=1, max_length=50)
+    emergency_contact_name: str | None = Field(default=None, min_length=1, max_length=200)
     emergency_contact_phone: str | None = None
+
+    @field_validator("address_line_1", "address_line_2", "insurance_provider", "preferred_language", "emergency_contact_name")
+    @classmethod
+    def _nonblank(cls, value):
+        if value is not None and not value.strip():
+            raise ValueError("must not be blank")
+        return value.strip() if value is not None else None
+
+    @field_validator("insurance_member_id")
+    @classmethod
+    def _member_id(cls, value):
+        if value is not None and not re.fullmatch(r"[A-Za-z0-9]+", value):
+            raise ValueError("must be alphanumeric")
+        return value
 
     @field_validator("first_name", "last_name")
     @classmethod
@@ -111,7 +128,7 @@ class PatientBase(BaseModel):
 
 
 class PatientCreate(PatientBase):
-    pass
+    model_config = ConfigDict(extra="forbid")
 
 
 class PatientUpdate(BaseModel):
@@ -121,16 +138,37 @@ class PatientUpdate(BaseModel):
     sex: Sex | None = None
     phone_number: str | None = None
     email: EmailStr | None = None
-    address_line_1: str | None = None
-    address_line_2: str | None = None
+    address_line_1: str | None = Field(default=None, min_length=1, max_length=255)
+    address_line_2: str | None = Field(default=None, min_length=1, max_length=255)
     city: str | None = None
     state: str | None = None
     zip_code: str | None = None
-    insurance_provider: str | None = None
-    insurance_member_id: str | None = None
-    preferred_language: str | None = None
-    emergency_contact_name: str | None = None
+    insurance_provider: str | None = Field(default=None, min_length=1, max_length=255)
+    insurance_member_id: str | None = Field(default=None, min_length=1, max_length=100)
+    preferred_language: str | None = Field(default=None, min_length=1, max_length=50)
+    emergency_contact_name: str | None = Field(default=None, min_length=1, max_length=200)
     emergency_contact_phone: str | None = None
+
+    @field_validator("address_line_1", "address_line_2", "insurance_provider", "preferred_language", "emergency_contact_name")
+    @classmethod
+    def _nonblank(cls, value):
+        if value is not None and not value.strip():
+            raise ValueError("must not be blank")
+        return value.strip() if value is not None else None
+
+    @field_validator("insurance_member_id")
+    @classmethod
+    def _member_id(cls, value):
+        if value is not None and not re.fullmatch(r"[A-Za-z0-9]+", value):
+            raise ValueError("must be alphanumeric")
+        return value
+
+    @model_validator(mode="after")
+    def _required_not_null(self):
+        for field in ("first_name", "last_name", "date_of_birth", "sex", "phone_number", "address_line_1", "city", "state", "zip_code", "preferred_language"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
     @field_validator("first_name", "last_name")
     @classmethod

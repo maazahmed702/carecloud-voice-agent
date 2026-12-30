@@ -1,0 +1,15 @@
+{
+  "type": "function",
+  "function": {
+    "name": "reset_registration",
+    "description": "Invalidate any pending registration when the caller asks to start over or cancels.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  "server": {
+    "url": "https://scales-jessica-bodies-friend.trycloudflare.com/voice/webhook"
+  }
+}

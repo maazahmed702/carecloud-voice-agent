@@ -1,3 +1,7 @@
+# Vapi integration update
+
+The current backend adds authenticated Vapi tools, a confirmation state migration, and regression tests. Follow [VAPI_INTEGRATION.md](VAPI_INTEGRATION.md) for the current Windows setup, Vapi configuration and testing. The original setup notes below are retained for context; live calls and public deployment still need verification.
+
 # CareCloud Voice Agent
 
 A voice AI patient registration system: a caller dials a phone number, a conversational
@@ -90,7 +94,7 @@ The conversational design lives in `app/voice/`:
   `register_patient`, `update_patient`) mirroring the API's Pydantic schemas field
   for field.
 
-**Status: not yet wired to a live telephony provider.** These two files are
+**Historical status before the Vapi integration update:** not yet wired to a live telephony provider. These two files are
 provider-agnostic and ready to hand to Vapi/Retell/OpenAI once an account exists. What's
 still needed once a provider is chosen: a webhook adapter endpoint that translates that
 provider's specific tool-call request/response shape into calls against
